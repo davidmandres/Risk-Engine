@@ -1,8 +1,7 @@
 import numpy as np
 import pandas as pd
 
-LAMBDA_ = 0.94  # decay factor for EWMA volatility
-DAILY = 252  # number of trading days in a year
+from src.config import DAILY, LAMBDA_
 
 def ewma_volatility_series(log_returns: pd.Series, lambda_: float = LAMBDA_) -> pd.Series:
     if (not 0 < lambda_ <= 1):
