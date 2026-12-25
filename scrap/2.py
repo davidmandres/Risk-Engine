@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import numpy.typing as npt
 
-from data.data import get_multiple_stocks_data
+from src.data import get_multiple_stocks_data
 
 class GBMRiskEngine:
     ROLLING_WINDOWS = (20, 60)

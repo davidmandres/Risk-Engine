@@ -4,7 +4,7 @@ import pandas as pd
 import numpy.typing as npt
 import scipy.stats as stats
 
-from data.data import get_multiple_stocks_data
+from src.data import get_multiple_stocks_data
 
 class EWMAEngine:
     ROLLING_PERIODS = (20, 60)

@@ -4,7 +4,7 @@ from matplotlib import pyplot as plt
 import scipy.stats as stats
 import statsmodels.api as sm
 
-from data.data import get_multiple_stocks_data
+from src.data import get_multiple_stocks_data
 
 # setup
 plt.style.use("dark_background")
