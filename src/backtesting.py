@@ -37,7 +37,7 @@ def kupiec_pof_test(
 
 def christoffersen_independence_test(
         violations: npt.NDArray[np.int64]
-    ) -> tuple[float, float]:
+    ) -> tuple[float, float, float, float]:
         if len(violations) < 2:
             raise ValueError("At least two observations are required for the Christoffersen test.")
 
@@ -53,7 +53,7 @@ def christoffersen_independence_test(
 
         if n0 == 0 or n1 == 0:
             # No transitions observed out of one of the states -- test undefined.
-            return float("nan"), float("nan")
+            return float("nan"), float("nan"), float("nan"), float("nan")
 
         pi0_hat = n01 / n0
         pi1_hat = n11 / n1
@@ -69,7 +69,16 @@ def christoffersen_independence_test(
         )
 
         p_value = 1 - stats.chi2.cdf(likelihood_ratio, df=1)
-        return float(likelihood_ratio), float(p_value)
+        return float(likelihood_ratio), float(p_value), float(pi0_hat), float(pi1_hat)
+
+def christoffersen_cc_test(
+        kupiec_lr: float,
+        ind_lr: float,
+    ) -> tuple[float, float]:
+        # LR_cc = LR_independence + LR_pof ~ chi-squared with 2 degrees of freedom
+        cc_lr = kupiec_lr + ind_lr
+        p_value = 1 - stats.chi2.cdf(cc_lr, df=2)
+        return float(cc_lr), float(p_value)
 
     # --- The actual backtest: walk-forward over real historical data, no lookahead ---
 def walk_forward_backtest(
@@ -81,13 +90,13 @@ def walk_forward_backtest(
         model: str = "ewma_normal"
     ) -> dict[str, npt.NDArray]:
         model_fns = {
-    "ewma_normal": ewma_volatility_forecast,
-    "constant_normal": ewma_volatility_forecast,  # Placeholder for a constant volatility model
-    "fhs_ewma": ewma_volatility_forecast  # Placeholder for a filtered historical simulation model
-}
-        volatility_fn = model_fns.get(model)
+            "ewma_normal": ewma_volatility_forecast,
+            "constant_normal": ewma_volatility_forecast,  # Placeholder for a constant volatility model
+            "fhs_ewma": ewma_volatility_forecast  # Placeholder for a filtered historical simulation model
+        }
+        volatility_forecast_fn = model_fns.get(model)
 
-        if volatility_fn is None:
+        if volatility_forecast_fn is None:
             raise ValueError(f"Unsupported model: {model}. Supported models: ['ewma_normal', 'constant_normal', 'fhs_ewma']")
         """
         Walk-forward backtesting of 1-day parametric VaR forecasts using EWMA volatility.
@@ -103,7 +112,7 @@ def walk_forward_backtest(
             history = log_returns.iloc[:t + 1]
 
             mu_annual = history.mean() * DAILY
-            sigma_annual = volatility_fn(history, lambda_=lambda_)
+            sigma_annual = volatility_forecast_fn(history, lambda_=lambda_)
 
             P0 = P0_series.iloc[t + 1]  # price known when the forecast is made, accounts for log return at t being price[t+1] / price[t]
             delta_t = 1 / DAILY  # 1-day horizon
