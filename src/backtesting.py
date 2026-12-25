@@ -77,14 +77,25 @@ def walk_forward_backtest(
         P0_series: pd.Series,
         alpha: float,
         burn_in: int = 100,
-        lambda_: float = LAMBDA_
+        lambda_: float = LAMBDA_,
+        model: str = "ewma_normal"
     ) -> dict[str, npt.NDArray]:
+        model_fns = {
+    "ewma_normal": ewma_volatility_forecast,
+    "constant_normal": ewma_volatility_forecast,  # Placeholder for a constant volatility model
+    "fhs_ewma": ewma_volatility_forecast  # Placeholder for a filtered historical simulation model
+}
+        volatility_fn = model_fns.get(model)
+
+        if volatility_fn is None:
+            raise ValueError(f"Unsupported model: {model}. Supported models: ['ewma_normal', 'constant_normal', 'fhs_ewma']")
         """
         Walk-forward backtesting of 1-day parametric VaR forecasts using EWMA volatility.
         At each day t, only data up to and including t is used to forecast day t+1 --
         no lookahead. Returns violations (0/1 series), var_series, and dates.
         """
         n = len(log_returns)
+        realized_losses = []
         violations = []
         var_series = []
 
@@ -92,7 +103,7 @@ def walk_forward_backtest(
             history = log_returns.iloc[:t + 1]
 
             mu_annual = history.mean() * DAILY
-            sigma_annual = ewma_volatility_forecast(history, lambda_=lambda_)
+            sigma_annual = volatility_fn(history, lambda_=lambda_)
 
             P0 = P0_series.iloc[t + 1]  # price known when the forecast is made, accounts for log return at t being price[t+1] / price[t]
             delta_t = 1 / DAILY  # 1-day horizon
@@ -105,11 +116,13 @@ def walk_forward_backtest(
             # actual realized loss on the next observed price
             P1 = P0_series.iloc[t + 2]
             realized_loss = P0 - P1
+            realized_losses.append(realized_loss)
 
             violations.append(int(realized_loss > var))
             var_series.append(var)
 
         return {
+            "realized_losses": np.array(realized_losses),
             "violations": np.array(violations, dtype=int),
             "var_series": np.array(var_series),
             "dates": log_returns.index[burn_in + 1:n]

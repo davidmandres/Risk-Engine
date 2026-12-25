@@ -19,7 +19,7 @@ def var_es(
         return float(var), float(es)
 
 def var_es_parametric(
-        paths: npt.NDArray[np.float64],
+        P0: float,
         mu: float,
         sigma: float,
         T: float,
@@ -27,7 +27,6 @@ def var_es_parametric(
         time_horizon: int,
         alpha: float
     ) -> tuple[float, float]:
-        P0 = paths[0, 0]
         delta_t = (T / N) * time_horizon
         z_alpha = stats.norm.ppf(alpha)
         adjusted_mu = delta_t * (mu - 0.5 * sigma ** 2)
@@ -38,3 +37,18 @@ def var_es_parametric(
         es = -P0 * (adjusted_mu - adjusted_sigma * z_star_alpha)
 
         return float(var), float(es)
+
+def var_es_fhs(P0: float, sigma_daily_forecast: float, standardized_residuals: npt.NDArray[np.float64], alpha: float) -> tuple[float, float]:
+    """
+    Compute 1-day VaR and ES using filtered historical simulation (FHS).
+    """
+    if len(standardized_residuals) == 0:
+        raise ValueError("standardized_residuals array cannot be empty")
+
+    # Scale standardized residuals by the forecasted volatility
+    scaled_losses = P0 * sigma_daily_forecast * standardized_residuals
+
+    var = np.percentile(scaled_losses, alpha * 100)
+    es = scaled_losses[scaled_losses > var].mean()
+
+    return float(var), float(es)

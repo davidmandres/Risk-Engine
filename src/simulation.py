@@ -7,11 +7,14 @@ def simulate_gbm(
         sigma_annual: float,
         T: float,
         N: int,
-        n_paths: int
+        n_paths: int,
+        seed: int | None = None
     ) -> npt.NDArray[np.float64]:
+        rng = np.random.default_rng(seed)
+
         N = int(N)
         dt = T / N
-        z = np.random.standard_normal((n_paths, N))
+        z = rng.standard_normal((n_paths, N))
 
         log_increments = (
             (mu_annual - 0.5 * sigma_annual**2) * dt
