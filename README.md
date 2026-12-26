@@ -8,7 +8,7 @@ A modular Python risk engine implementing **Constant-Volatility Normal**, **EWMA
 
 Under a standard Gaussian assumption, **EWMA-Normal fails Kupiec's Proportion of Failures (POF) test on 5 out of 5 tested assets at the 99% confidence level** (breach rates of 1.58%–2.41% vs. 1.00% target) due to heavy tails.
 
-Dropping Gaussianity via **Filtered Historical Simulation (FHS-EWMA)**—rescaling empirical standardized residuals $\hat{z}_s = r_s / \hat{\sigma}_s$ by tomorrow's conditional volatility forecast $\hat{\sigma}_{t+1}$—fixes tail calibration across the board, passing Christoffersen's Conditional Coverage test on **4 out of 5 assets** at 99% VaR and reducing SPY breaches from **58 (2.41%) to 19 (0.79%)**.
+Dropping Gaussianity via **Filtered Historical Simulation (FHS-EWMA)**—rescaling empirical standardized residuals `z_s = r_s / σ_s` by tomorrow's conditional volatility forecast `σ_{t+1}` fixes tail calibration across the board, passing Christoffersen's Conditional Coverage test on **4 out of 5 assets** at 99% VaR and reducing SPY breaches from **58 (2.41%) to 19 (0.79%)**.
 
 ![Observed Breach Rates vs Target at 99% VaR](figures/model_comparison_99.png)
 
