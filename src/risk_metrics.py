@@ -1,5 +1,6 @@
 import numpy as np
 import numpy.typing as npt
+import pandas as pd
 from scipy import stats
 
 def var_es(
@@ -38,17 +39,17 @@ def var_es_parametric(
 
         return float(var), float(es)
 
-def var_es_fhs(P0: float, sigma_daily_forecast: float, standardized_residuals: npt.NDArray[np.float64], alpha: float) -> tuple[float, float]:
-    """
-    Compute 1-day VaR and ES using filtered historical simulation (FHS).
-    """
-    if len(standardized_residuals) == 0:
-        raise ValueError("standardized_residuals array cannot be empty")
+def var_es_fhs(
+    P0: float,
+    sigma_daily_forecast: float,
+    std_residuals: pd.Series | npt.NDArray[np.float64],
+    alpha: float,
+) -> tuple[float, float]:
+    z = np.asarray(std_residuals, dtype=float)
+    r_tilde = sigma_daily_forecast * z
+    losses = P0 * (1.0 - np.exp(r_tilde))
 
-    # Scale standardized residuals by the forecasted volatility
-    scaled_losses = P0 * sigma_daily_forecast * standardized_residuals
-
-    var = np.percentile(scaled_losses, alpha * 100)
-    es = scaled_losses[scaled_losses > var].mean()
-
+    var = np.percentile(losses, alpha * 100)
+    tail_losses = losses[losses > var]
+    es = tail_losses.mean() if len(tail_losses) > 0 else var
     return float(var), float(es)

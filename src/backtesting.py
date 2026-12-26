@@ -4,7 +4,8 @@ import numpy.typing as npt
 from scipy import stats
 
 from src.config import DAILY, LAMBDA_
-from src.volatility import ewma_volatility_forecast
+from src.risk_metrics import var_es_parametric, var_es_fhs
+from src.volatility import ewma_volatility_forecast, standardized_residuals
 
 def kupiec_pof_test(
         violations: int,
@@ -80,6 +81,26 @@ def christoffersen_cc_test(
         p_value = 1 - stats.chi2.cdf(cc_lr, df=2)
         return float(cc_lr), float(p_value)
 
+def _forecast_constant_normal(history: pd.Series, P0: float, alpha: float, lambda_: float) -> float:
+    mu_annual = history.mean() * DAILY
+    sigma_annual = history.std() * np.sqrt(DAILY)
+    var, _ = var_es_parametric(P0, mu_annual, sigma_annual, T=1.0, N=DAILY, time_horizon=1, alpha=alpha)
+    return var
+
+
+def _forecast_ewma_normal(history: pd.Series, P0: float, alpha: float, lambda_: float) -> float:
+    mu_annual = history.mean() * DAILY
+    sigma_annual = ewma_volatility_forecast(history, lambda_=lambda_)
+    var, _ = var_es_parametric(P0, mu_annual, sigma_annual, T=1.0, N=DAILY, time_horizon=1, alpha=alpha)
+    return var
+
+
+def _forecast_fhs_ewma(history: pd.Series, P0: float, alpha: float, lambda_: float) -> float:
+    sigma_daily = ewma_volatility_forecast(history, lambda_=lambda_) / np.sqrt(DAILY)
+    z = standardized_residuals(history, lambda_=lambda_)
+    var, _ = var_es_fhs(P0, sigma_daily, z, alpha)
+    return var
+
     # --- The actual backtest: walk-forward over real historical data, no lookahead ---
 def walk_forward_backtest(
         log_returns: pd.Series,
@@ -90,13 +111,13 @@ def walk_forward_backtest(
         model: str = "ewma_normal"
     ) -> dict[str, npt.NDArray]:
         model_fns = {
-            "ewma_normal": ewma_volatility_forecast,
-            "constant_normal": ewma_volatility_forecast,  # Placeholder for a constant volatility model
-            "fhs_ewma": ewma_volatility_forecast  # Placeholder for a filtered historical simulation model
+            "ewma_normal": _forecast_ewma_normal,
+            "constant_normal": _forecast_constant_normal,
+            "fhs_ewma": _forecast_fhs_ewma 
         }
-        volatility_forecast_fn = model_fns.get(model)
+        var_fn = model_fns.get(model)
 
-        if volatility_forecast_fn is None:
+        if var_fn is None:
             raise ValueError(f"Unsupported model: {model}. Supported models: ['ewma_normal', 'constant_normal', 'fhs_ewma']")
         """
         Walk-forward backtesting of 1-day parametric VaR forecasts using EWMA volatility.
@@ -110,23 +131,13 @@ def walk_forward_backtest(
 
         for t in range(burn_in, n - 1):
             history = log_returns.iloc[:t + 1]
+            P0 = P0_series.iloc[t + 1]
+            var = var_fn(history, P0, alpha, lambda_)
 
-            mu_annual = history.mean() * DAILY
-            sigma_annual = volatility_forecast_fn(history, lambda_=lambda_)
-
-            P0 = P0_series.iloc[t + 1]  # price known when the forecast is made, accounts for log return at t being price[t+1] / price[t]
-            delta_t = 1 / DAILY  # 1-day horizon
-            z_alpha = stats.norm.ppf(alpha)
-
-            adjusted_mu = delta_t * (mu_annual - 0.5 * sigma_annual ** 2)
-            adjusted_sigma = sigma_annual * np.sqrt(delta_t)
-            var = -P0 * (adjusted_mu - adjusted_sigma * z_alpha)
-
-            # actual realized loss on the next observed price
             P1 = P0_series.iloc[t + 2]
             realized_loss = P0 - P1
-            realized_losses.append(realized_loss)
 
+            realized_losses.append(realized_loss)
             violations.append(int(realized_loss > var))
             var_series.append(var)
 
