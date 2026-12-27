@@ -70,7 +70,8 @@ Risk-Engine/
 └── figures/               # High-DPI backtest plots
 ```
 
-_Note: Notebooks `01`–`04` preserve the exploratory research progression; the finalized, unit-tested implementation lives in `src/` and is benchmarked end-to-end in `notebooks/05_fhs_ewma.ipynb`._
+_Note: Notebooks `01`–`04` preserve the exploratory research progression; the finalized, unit-tested implementation lives in `src/` and is benchmarked end-to-end in `notebooks/05_fhs_ewma.ipynb`.
+It is important to note that the earlier notebooks still contain full derivations for the models used and intuitions behind them, so they are still valuable to look at!_
 
 ---
 
